@@ -52,6 +52,8 @@ class EngineServer(threading.Thread):
             sec_folder: Folder, where security files have been stored.
         """
         super().__init__(target=self.serve, name="EngineServerThread")
+        self._ready = threading.Event()
+        self._startup_error = None
         if sec_model == ServerSecurityModel.NONE:
             self._sec_model_state = ServerSecurityModel.NONE
         elif sec_model == ServerSecurityModel.STONEHOUSE:
@@ -78,7 +80,14 @@ class EngineServer(threading.Thread):
         self.ctrl_msg_sender = self._zmq_context.socket(zmq.PAIR)
         self.ctrl_msg_sender.bind("inproc://ctrl_msg")  # inproc:// transport requires a bind() before connect()
         self.persistent_exec_mngrs = dict()
-        self.start()  # Start serving
+        self.start()
+        # Wait until serve() has created and bound all sockets before
+        # returning from the constructor. This prevents clients from
+        # attempting to connect before the server is ready.
+        if not self._ready.wait(timeout=10):
+            raise RuntimeError("EngineServer failed to start within 5 seconds")
+        if self._startup_error is not None:
+            raise self._startup_error
 
     def close(self) -> None:
         """Closes the server by sending a KILL message to this thread using a PAIR socket."""
@@ -103,17 +112,17 @@ class EngineServer(threading.Thread):
             ctrl_msg_listener = self._zmq_context.socket(zmq.PAIR)
             ctrl_msg_listener.connect("inproc://ctrl_msg")
             if self._sec_model_state == ServerSecurityModel.STONEHOUSE:
-                try:
-                    self.auth = self.enable_stonehouse_security(frontend)
-                except ValueError:
-                    raise
+                self.auth = self.enable_stonehouse_security(frontend)
             frontend.bind(self.protocol + "://*:" + str(self.port))
             poller = zmq.Poller()
             poller.register(frontend, zmq.POLLIN)
             poller.register(backend, zmq.POLLIN)
             poller.register(ctrl_msg_listener, zmq.POLLIN)
+            self._ready.set()
         except Exception as e:
-            raise ValueError(f"Initializing serve() failed due to exception: {e}")
+            self._startup_error = e
+            self._ready.set()
+            return
         workers = dict()
         project_dirs = dict()  # Mapping of job Id to an abs. path to a project directory ready for execution
         persistent_exec_mngr_q = queue.Queue()
