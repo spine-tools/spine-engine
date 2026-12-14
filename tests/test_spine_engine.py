@@ -26,7 +26,7 @@ from spine_engine.project_item.connection import Connection, FilterSettings, Jum
 from spine_engine.project_item.project_item_resource import ProjectItemResource, database_resource
 from spine_engine.spine_engine import filter_unneeded_jumps, validate_single_jump
 from spine_engine.utils.helpers import make_dag
-from spinedb_api import DatabaseMapping, append_filter_config, import_scenarios, create_new_spine_database
+from spinedb_api import DatabaseMapping, append_filter_config, create_new_spine_database, import_scenarios
 from spinedb_api.filters.execution_filter import execution_filter_config
 from spinedb_api.filters.renamer import entity_class_renamer_config
 from spinedb_api.filters.scenario_filter import SCENARIO_FILTER_TYPE, scenario_filter_config
@@ -165,9 +165,7 @@ class TestSpineEngine:
         def execute_side_effect(*_args, **_kwargs):
             call_count["value"] += 1
             if call_count["value"] == 1:
-                time.sleep(0.05)
                 return ItemExecutionFinishState.SUCCESS
-            time.sleep(0.01)
             return ItemExecutionFinishState.FAILURE
 
         success_item.execute.side_effect = execute_side_effect
