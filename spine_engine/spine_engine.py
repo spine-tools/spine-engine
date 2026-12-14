@@ -540,16 +540,16 @@ class SpineEngine:
             for thread in threads:
                 thread.join()
         all_states = [success.value for success in success_values]
-        if any(state == ItemExecutionFinishState.FAILURE for state in all_states):
+        if ItemExecutionFinishState.FAILURE in all_states:
             raise Failure()
         aggregate_success = ItemExecutionFinishState.NEVER_FINISHED
-        if any(state == ItemExecutionFinishState.SUCCESS for state in all_states):
-            aggregate_success = ItemExecutionFinishState.SUCCESS
-        elif any(state == ItemExecutionFinishState.STOPPED for state in all_states):
+        if ItemExecutionFinishState.STOPPED in all_states:
             aggregate_success = ItemExecutionFinishState.STOPPED
-        elif any(state == ItemExecutionFinishState.SKIPPED for state in all_states):
+        elif ItemExecutionFinishState.SUCCESS in all_states:
+            aggregate_success = ItemExecutionFinishState.SUCCESS
+        elif ItemExecutionFinishState.SKIPPED in all_states:
             aggregate_success = ItemExecutionFinishState.SKIPPED
-        elif any(state == ItemExecutionFinishState.EXCLUDED for state in all_states):
+        elif ItemExecutionFinishState.EXCLUDED in all_states:
             aggregate_success = ItemExecutionFinishState.EXCLUDED
         for resources in output_resources_list:
             for connection in self._connections_by_source.get(item_name, []):
@@ -597,7 +597,7 @@ class SpineEngine:
             resource.metadata["filter_id"] = item.filter_id
             resource.metadata["db_server_manager_queue"] = self._db_server_manager_queue
         output_resources_list.append(output_resources)
-        success.value = item_finish_state  # FIXME: We need a Lock here
+        success.value = item_finish_state
         self._running_items.remove(item)
 
     def _filtered_resources_iterator(
